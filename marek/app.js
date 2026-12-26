@@ -260,16 +260,17 @@ function setSync(state, msg = "") {
 
 /* ================= Wczytywanie partii ================= */
 function monthKey(url) { return "marek:m2:" + cfg().user + ":" + cfg().tc + ":" + url.split("/games/")[1]; }
-function isCurrentMonth(url) {
-  const [y, m] = url.split("/games/")[1].split("/").map(Number); const d = new Date();
-  return y === d.getUTCFullYear() && m === d.getUTCMonth() + 1 || (y === d.getFullYear() && m === d.getMonth() + 1);
+// Miesiąc zapisujemy w pamięci dopiero 2 dni po jego końcu, gdy chess.com ma już wszystkie partie
+function monthClosed(url) {
+  const [y, m] = url.split("/games/")[1].split("/").map(Number);
+  return Date.now() > Date.UTC(y, m, 1) + 2 * 86400e3;
 }
 async function loadMonth(url) {
   const key = monthKey(url);
-  if (!isCurrentMonth(url)) { const c = LS.get(key, null); if (c) return c; }
+  if (monthClosed(url)) { const c = LS.get(key, null); if (c) return c; }
   const j = await chessGet(url.split("/pub/")[1]);
   const list = (j.games || []).map(g => normGame(g, cfg().user)).filter(Boolean);
-  if (!isCurrentMonth(url)) LS.set(key, list); // trwający miesiąc jest niepełny, nie zapisujemy go na stałe
+  if (monthClosed(url)) LS.set(key, list);
   return list;
 }
 function addGames(list) {
